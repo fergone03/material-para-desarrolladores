@@ -1,4 +1,5 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, lazy, Suspense } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { Button, Form, Modal, Spinner } from 'react-bootstrap';
 import { ToastContainer, toast } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -8,6 +9,9 @@ import Footer from '../components/Footer';
 import api from '../utils/api';
 import '../styles/dashboard.css';
 
+// Carga aparte: los datos de skills pesan ~170 KB y solo se piden al cambiar de vista.
+const SkillsIA = lazy(() => import('../components/SkillsIA'));
+
 const Dashboard = () => {
   const [user, setUser] = useState(null);
   const [role, setRole] = useState(null);
@@ -15,6 +19,7 @@ const Dashboard = () => {
   const [pages, setPages] = useState([]);
   const [categories, setCategories] = useState([]);
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [vista, setVista] = useState('material');
   const [editingPage, setEditingPage] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [formData, setFormData] = useState({
@@ -360,7 +365,7 @@ const Dashboard = () => {
       />
 
       {/* Add Page Floating Button solo si user está logueado */}
-      {user && (
+      {user && vista === 'material' && (
         <Button
           ref={addBtnRef}
           className="add-page-btn"
@@ -385,7 +390,39 @@ const Dashboard = () => {
         </Button>
       )}
 
-      <div className="main-content">
+      <div className="d-flex justify-content-center pt-4">
+        <div className="btn-group" role="group" aria-label="Tipo de material">
+          {[['material', 'Material web'], ['skills', 'Skills y repos de IA']].map(([id, texto]) => (
+            <Button
+              key={id}
+              aria-pressed={vista === id}
+              onClick={() => setVista(id)}
+              style={{
+                color: vista === id ? '#fff' : '#008cba',
+                backgroundColor: vista === id ? '#008cba' : '#fff',
+                borderColor: '#008cba'
+              }}
+            >
+              {texto}
+            </Button>
+          ))}
+        </div>
+      </div>
+
+      <AnimatePresence mode="wait">
+      <motion.div
+        key={vista}
+        className="main-content"
+        initial={{ opacity: 0, x: vista === 'skills' ? 40 : -40 }}
+        animate={{ opacity: 1, x: 0 }}
+        exit={{ opacity: 0, x: vista === 'skills' ? -40 : 40 }}
+        transition={{ duration: 0.25 }}
+      >
+        {vista === 'skills' ? (
+          <Suspense fallback={<div className="text-center py-5"><Spinner animation="border" /></div>}>
+            <SkillsIA />
+          </Suspense>
+        ) : (
         <DashboardLayout
           pages={filteredPages}
           categories={categories}
@@ -411,7 +448,9 @@ const Dashboard = () => {
             return error;
           }}
         />
-      </div>
+        )}
+      </motion.div>
+      </AnimatePresence>
 
       {/* Modal para añadir/editar página */}
       {user && (
